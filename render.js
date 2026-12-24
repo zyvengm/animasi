@@ -27,6 +27,18 @@ const inside = (list, t) => (list || []).find(([a, b]) => t >= a && t < b);
   const img = {};
   for (const k of ['netral', 'kedip', 'bicara', 'kaget']) img[k] = await loadImage(path.join(dir, k + '.png'));
   const bg = await loadImage(cfg.latar);
+
+  // close-up: dipakai kalau naskah punya "closeup" dan karakternya punya folder closeup/
+  const near = {};
+  if (cfg.closeup) for (const k of ['tertutup', 'a', 'i', 'o', 'u', 'senyum', 'kedip', 'kaget'])
+    near[k] = await loadImage(path.join(dir, 'closeup', k + '.png'));
+  const blur = createCanvas(W, H), bctx = blur.getContext('2d');
+  bctx.filter = 'blur(14px)'; bctx.drawImage(bg, -270, -480, W * 1.5, H * 1.5);
+
+  // bentuk mulut dari Rhubarb (audio/xxx.mulut.json)
+  const mouthFile = cfg.audio.replace(/\.\w+$/, '.mulut.json');
+  const cues = fs.existsSync(mouthFile) ? JSON.parse(fs.readFileSync(mouthFile, 'utf8')).mouthCues : null;
+  const SHAPE = { A: 'tertutup', B: 'i', C: 'i', D: 'a', E: 'o', F: 'u', G: 'i', H: 'a', X: 'tertutup' };
   const canvas = createCanvas(W, H), g = canvas.getContext('2d');
   fs.mkdirSync('hasil', { recursive: true });
   const out = path.join('hasil', path.basename(file, '.json') + '.mp4');
@@ -38,10 +50,13 @@ const inside = (list, t) => (list || []).find(([a, b]) => t >= a && t < b);
   for (let f = 0; f < FPS * DUR; f++) {
     const t = f / FPS, v = rms[f] || 0;
     open = v > 0.07 ? true : v < 0.04 ? false : open;
+    const cue = cues && cues.find(c => t >= c.start && t < c.end);
+    const mouth = cues ? SHAPE[cue ? cue.value : 'X'] : (open && Math.floor(f / 3) % 2 === 0 ? 'a' : 'tertutup');
+    const blink = t % 3.4 > 3.27;
     let face = 'netral';
     if (inside(cfg.kaget, t)) face = 'kaget';
-    else if (open && Math.floor(f / 3) % 2 === 0) face = 'bicara';
-    else if (t % 3.4 > 3.27) face = 'kedip';
+    else if (mouth !== 'tertutup') face = 'bicara';
+    else if (blink) face = 'kedip';
 
     let z = 1;
     for (const [a, b, s] of cfg.zoom || []) z += (s - 1) * (ease((t - a) / 0.5) - ease((t - b) / 0.6));
@@ -49,6 +64,14 @@ const inside = (list, t) => (list || []).find(([a, b]) => t >= a && t < b);
     const jump = shock && t - shock[0] < 0.4 ? Math.sin((t - shock[0]) / 0.4 * Math.PI) * 45 : 0;
     const bounce = inside(cfg.loncat, t) ? Math.abs(Math.sin(t * 7)) * 18 : 0;
 
+    if (inside(cfg.closeup, t)) {
+      const [a] = inside(cfg.closeup, t);
+      let k = inside(cfg.kaget, t) ? 'kaget' : mouth;
+      if (k === 'tertutup') k = blink ? 'kedip' : (inside(cfg.senyum, t) ? 'senyum' : 'tertutup');
+      const sc = (W / 252) * (1 + 0.04 * ease((t - a) / 3));
+      g.drawImage(blur, 0, 0);
+      g.drawImage(near[k], W / 2 - 126 * sc, 90 - jump + Math.sin(t * 2.6) * 4, 252 * sc, 672 * sc);
+    } else {
     g.save();
     g.translate(W / 2, 700); g.scale(z, z); g.translate(-W / 2, -700);
     g.drawImage(bg, 0, 0, W, H);
@@ -59,6 +82,7 @@ const inside = (list, t) => (list || []).find(([a, b]) => t >= a && t < b);
     g.scale(2.15, 2.15 * (1 + 0.006 * Math.sin(t * 2.6)));
     g.drawImage(img[face], -188, -652); // titik kaki karakter (gambar 378x672)
     g.restore();
+    }
 
     const sub = (cfg.subtitle || []).find(([a, b]) => t >= a && t < b);
     if (sub) {

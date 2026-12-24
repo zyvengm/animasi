@@ -22,3 +22,13 @@ Hasil ada di `hasil/`.
 
 ## Karakter baru
 Buat `karakter/<nama>/` berisi `netral.png`, `kedip.png`, `bicara.png`, `kaget.png` (transparan, 378x672, posisi sama persis).
+
+## Gerak mulut
+Buat `audio/<nama>.mulut.json` dengan [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync) dari audio WAV:
+
+    rhubarb --recognizer phonetic -f json -o audio/video-02.mulut.json video-02.wav
+
+Tanpa file itu, mulut mengikuti volume suara.
+
+## Close-up
+Tambahkan `closeup` dan `senyum` ([mulai, selesai]) di naskah. Gambarnya di `karakter/<nama>/closeup/`: tertutup, a, i, o, u, senyum, kedip, kaget (252x672).
