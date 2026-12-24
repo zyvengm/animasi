@@ -1,0 +1,78 @@
+// Pakai: node render.js naskah/video-01.json
+const { createCanvas, loadImage } = require('@napi-rs/canvas');
+const { spawn, execFileSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const file = process.argv[2];
+if (!file) { console.error('Pakai: node render.js naskah/video-01.json'); process.exit(1); }
+const cfg = JSON.parse(fs.readFileSync(file, 'utf8'));
+const W = 1080, H = 1920, FPS = 30;
+
+// volume per frame, untuk gerak mulut
+const pcm = execFileSync('ffmpeg', ['-v', 'error', '-i', cfg.audio, '-ac', '1', '-ar', '16000', '-f', 's16le', '-'], { maxBuffer: 1 << 28 });
+const step = Math.floor(16000 / FPS);
+const rms = [];
+for (let i = 0; i < pcm.length / 2; i += step) {
+  let sum = 0, n = 0;
+  for (let j = i; j < i + step && j < pcm.length / 2; j++, n++) sum += (pcm.readInt16LE(j * 2) / 32768) ** 2;
+  rms.push(Math.sqrt(sum / n));
+}
+const DUR = cfg.durasi || pcm.length / 2 / 16000 + 0.7;
+const ease = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+const inside = (list, t) => (list || []).find(([a, b]) => t >= a && t < b);
+
+(async () => {
+  const dir = path.join('karakter', cfg.karakter);
+  const img = {};
+  for (const k of ['netral', 'kedip', 'bicara', 'kaget']) img[k] = await loadImage(path.join(dir, k + '.png'));
+  const bg = await loadImage(cfg.latar);
+  const canvas = createCanvas(W, H), g = canvas.getContext('2d');
+  fs.mkdirSync('hasil', { recursive: true });
+  const out = path.join('hasil', path.basename(file, '.json') + '.mp4');
+  const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', FPS, '-i', '-',
+    '-i', cfg.audio, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '21', '-c:a', 'aac', '-af', 'apad', '-t', DUR, out],
+    { stdio: ['pipe', 'inherit', 'inherit'] });
+
+  let open = false;
+  for (let f = 0; f < FPS * DUR; f++) {
+    const t = f / FPS, v = rms[f] || 0;
+    open = v > 0.07 ? true : v < 0.04 ? false : open;
+    let face = 'netral';
+    if (inside(cfg.kaget, t)) face = 'kaget';
+    else if (open && Math.floor(f / 3) % 2 === 0) face = 'bicara';
+    else if (t % 3.4 > 3.27) face = 'kedip';
+
+    let z = 1;
+    for (const [a, b, s] of cfg.zoom || []) z += (s - 1) * (ease((t - a) / 0.5) - ease((t - b) / 0.6));
+    const shock = inside(cfg.kaget, t);
+    const jump = shock && t - shock[0] < 0.4 ? Math.sin((t - shock[0]) / 0.4 * Math.PI) * 45 : 0;
+    const bounce = inside(cfg.loncat, t) ? Math.abs(Math.sin(t * 7)) * 18 : 0;
+
+    g.save();
+    g.translate(W / 2, 700); g.scale(z, z); g.translate(-W / 2, -700);
+    g.drawImage(bg, 0, 0, W, H);
+    g.fillStyle = 'rgba(120,80,50,0.25)';
+    g.beginPath(); g.ellipse(540, 1775, 200, 32, 0, 0, 7); g.fill();
+    g.translate(540, 1775 - jump - bounce);
+    g.rotate(Math.sin(t * 1.3) * 0.008);
+    g.scale(2.15, 2.15 * (1 + 0.006 * Math.sin(t * 2.6)));
+    g.drawImage(img[face], -188, -652); // titik kaki karakter (gambar 378x672)
+    g.restore();
+
+    const sub = (cfg.subtitle || []).find(([a, b]) => t >= a && t < b);
+    if (sub) {
+      g.font = 'bold 50px sans-serif'; g.textAlign = 'center';
+      const w = g.measureText(sub[2]).width + 60;
+      g.fillStyle = 'rgba(30,20,20,0.72)';
+      g.beginPath(); g.roundRect(540 - w / 2, 1800, w, 86, 24); g.fill();
+      g.fillStyle = '#fff'; g.fillText(sub[2], 540, 1861);
+    }
+    if (t < 0.6) { g.fillStyle = `rgba(255,244,230,${1 - ease(t / 0.6)})`; g.fillRect(0, 0, W, H); }
+
+    const buf = Buffer.from(g.getImageData(0, 0, W, H).data.buffer);
+    if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r));
+  }
+  ff.stdin.end();
+  ff.on('close', code => { console.log(code ? 'Gagal' : 'Selesai: ' + out); process.exit(code); });
+})();

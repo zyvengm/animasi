@@ -1,0 +1,6 @@
+{
+  "name": "animasi",
+  "private": true,
+  "scripts": { "render": "node render.js" },
+  "dependencies": { "@napi-rs/canvas": "^0.1" }
+}

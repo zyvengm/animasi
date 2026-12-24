@@ -1,0 +1,97 @@
+{
+ "karakter": "vanessa",
+ "latar": "latar/kamar.jpg",
+ "audio": "audio/video-01.mp3",
+ "durasi": 26.8,
+ "kaget": [
+  [
+   17.7,
+   19.5
+  ]
+ ],
+ "loncat": [
+  [
+   13.4,
+   16.6
+  ]
+ ],
+ "zoom": [
+  [
+   11,
+   14.7,
+   1.35
+  ],
+  [
+   17.7,
+   19.7,
+   1.55
+  ]
+ ],
+ "subtitle": [
+  [
+   0,
+   1.5,
+   "Hai! Kenalin,"
+  ],
+  [
+   1.65,
+   2.9,
+   "aku Vanessa."
+  ],
+  [
+   3.1,
+   4.75,
+   "Salam kenal, ya."
+  ],
+  [
+   4.95,
+   7.45,
+   "Aku suka suasana kamar yang hangat,"
+  ],
+  [
+   7.55,
+   8.5,
+   "dengerin musik,"
+  ],
+  [
+   8.6,
+   10.95,
+   "dan ngobrol santai sambil rebahan."
+  ],
+  [
+   11.15,
+   13.25,
+   "Orangnya sih kelihatan kalem..."
+  ],
+  [
+   13.35,
+   14.9,
+   "tapi kalau udah akrab,"
+  ],
+  [
+   14.95,
+   16.6,
+   "bisa cerewet banget!"
+  ],
+  [
+   16.65,
+   19.4,
+   "Oh iya, aku juga gampang kaget."
+  ],
+  [
+   19.6,
+   22.5,
+   "Jadi jangan suka muncul tiba-tiba, ya."
+  ],
+  [
+   22.75,
+   25.1,
+   "Sampai ketemu di video berikutnya."
+  ],
+  [
+   25.35,
+   26.5,
+   "Dadah!"
+  ]
+ ]
+}
