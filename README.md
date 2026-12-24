@@ -21,7 +21,7 @@ Hasil ada di `hasil/`.
 - `zoom`: [mulai, selesai, skala]
 
 ## Karakter baru
-Buat `karakter/<nama>/` berisi `netral.png`, `kedip.png`, `bicara.png`, `kaget.png` (transparan, 378x672, posisi sama persis).
+Buat `karakter/<nama>/` berisi `netral.png`, `kedip.png`, `kaget.png` dan `mulut/{tertutup,a,i,o,u}.png` (transparan, 378x672, posisi sama persis). Folder `mulut/` isinya lapisan mulut saja.
 
 ## Gerak mulut
 Buat `audio/<nama>.mulut.json` dengan [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync) dari audio WAV:
@@ -34,4 +34,4 @@ Tanpa file itu, mulut mengikuti volume suara.
 Tambahkan `closeup` dan `senyum` ([mulai, selesai]) di naskah. Gambarnya di `karakter/<nama>/closeup/`: tertutup, a, i, o, u, senyum, kedip, kaget (252x672).
 
 ## Pose tangan
-Tambahkan `pose`: [mulai, selesai, nama] di naskah. Pose yang ada: dadah, nunjuk, dada, mikir.
+Tambahkan `pose`: [mulai, selesai, nama] di naskah. Pose yang ada: dadah, nunjuk, dada, mikir. Kalau wajah di suatu pose bergeser, isi geserannya [x, y] di `pose/offset.json`.

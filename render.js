@@ -25,13 +25,19 @@ const inside = (list, t) => (list || []).find(([a, b]) => t >= a && t < b);
 (async () => {
   const dir = path.join('karakter', cfg.karakter);
   const img = {};
-  for (const k of ['netral', 'kedip', 'bicara', 'kaget']) img[k] = await loadImage(path.join(dir, k + '.png'));
+  for (const k of ['netral', 'kedip', 'kaget']) img[k] = await loadImage(path.join(dir, k + '.png'));
   const bg = await loadImage(cfg.latar);
 
   // pose tangan: "pose": [mulai, selesai, nama] -> karakter/<nama>/pose/
   const poses = {};
   for (const [, , n] of cfg.pose || [])
-    poses[n] = [await loadImage(path.join(dir, 'pose', n + '.png')), await loadImage(path.join(dir, 'pose', n + '_bicara.png'))];
+    poses[n] = await loadImage(path.join(dir, 'pose', n + '.png'));
+
+  // lapisan mulut transparan, ditempel di atas badan; offset = geser wajah tiap pose
+  const mulut = {};
+  for (const k of ['tertutup', 'a', 'i', 'o', 'u']) mulut[k] = await loadImage(path.join(dir, 'mulut', k + '.png'));
+  const offsetFile = path.join(dir, 'pose', 'offset.json');
+  const offset = fs.existsSync(offsetFile) ? JSON.parse(fs.readFileSync(offsetFile, 'utf8')) : {};
 
   // close-up: dipakai kalau naskah punya "closeup" dan karakternya punya folder closeup/
   const near = {};
@@ -60,12 +66,13 @@ const inside = (list, t) => (list || []).find(([a, b]) => t >= a && t < b);
     const blink = t % 3.4 > 3.27;
     let face = 'netral';
     if (inside(cfg.kaget, t)) face = 'kaget';
-    else if (mouth !== 'tertutup') face = 'bicara';
     else if (blink) face = 'kedip';
 
     const pose = inside(cfg.pose, t);
     // saat kaget pakai ekspresi kaget, bukan pose
-    const sprite = pose && face !== 'kaget' ? poses[pose[2]][face === 'bicara' ? 1 : 0] : img[face];
+    const usePose = pose && face !== 'kaget';
+    const sprite = usePose ? poses[pose[2]] : img[face];
+    const [dx, dy] = (usePose && offset[pose[2]]) || [0, 0];
     const pop = pose ? 1 + 0.025 * (1 - ease((t - pose[0]) / 0.25)) : 1; // hentakan kecil saat ganti pose
 
     let z = 1;
@@ -91,6 +98,7 @@ const inside = (list, t) => (list || []).find(([a, b]) => t >= a && t < b);
     g.rotate(Math.sin(t * 1.3) * 0.008);
     g.scale(2.15 * pop, 2.15 * pop * (1 + 0.006 * Math.sin(t * 2.6)));
     g.drawImage(sprite, -188, -652); // titik kaki karakter (gambar 378x672)
+    if (face !== 'kaget') g.drawImage(mulut[mouth], -188 + dx, -652 + dy);
     g.restore();
     }
 
