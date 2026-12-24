@@ -32,3 +32,6 @@ Tanpa file itu, mulut mengikuti volume suara.
 
 ## Close-up
 Tambahkan `closeup` dan `senyum` ([mulai, selesai]) di naskah. Gambarnya di `karakter/<nama>/closeup/`: tertutup, a, i, o, u, senyum, kedip, kaget (252x672).
+
+## Pose tangan
+Tambahkan `pose`: [mulai, selesai, nama] di naskah. Pose yang ada: dadah, nunjuk, dada, mikir.
