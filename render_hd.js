@@ -9,7 +9,7 @@ const file = process.argv[2];
 if (!file) { console.error('Pakai: node render_hd.js naskah/video-01.json'); process.exit(1); }
 const cfg = JSON.parse(fs.readFileSync(file, 'utf8'));
 const W = 1080, H = 1920, FPS = 30, S = 1254;
-const SKALA = 1.3, BAWAH = 1045; // BAWAH = baris gambar 1254 yang jatuh di tepi bawah video (bingkai kepala-bahu)
+const SKALA = 1.12, BAWAH = 1045; // BAWAH = baris gambar 1254 yang jatuh di tepi bawah video (bingkai kepala-bahu)
 const EKSPRESI = ['kaget', 'ketakutan', 'senyum', 'cemberut'];
 const SHAPE = { A: 'tertutup', B: 'i', C: 'i', D: 'a', E: 'o', F: 'u', G: 'i', H: 'a', X: 'tertutup' };
 
@@ -54,8 +54,24 @@ function pisahKepala(img) {
     if (p[3] > 200 && (p[0] + p[1] + p[2]) / 3 > 140)
       for (let y = j - 28; y < j + 24; y++) b.data.set(p, (y * S + x) * 4);
   }
+  // buang sisa garis rahang di badan, di kiri dan kanan leher
+  for (let x = 468; x < 785; x++) {
+    if (x >= 528 && x <= 718) continue;
+    for (let y = 600; y < rahang(x) + 30; y++) b.data[(y * S + x) * 4 + 3] = 0;
+  }
   hg.putImageData(h, 0, 0); bg.putImageData(b, 0, 0);
   return { kepala, badan };
+}
+
+// hilangkan pinggiran kehijauan sisa latar hijau pada rambut
+function bersihkanHijau(img) {
+  const c = createCanvas(S, S), cg = c.getContext('2d');
+  cg.drawImage(img, 0, 0);
+  const d = cg.getImageData(0, 0, S, S);
+  for (let i = 0; i < d.data.length; i += 4)
+    d.data[i + 1] = Math.min(d.data[i + 1], Math.round((d.data[i] + d.data[i + 2]) / 2));
+  cg.putImageData(d, 0, 0);
+  return c;
 }
 
 function putar(g, img, deg, px, py) {
@@ -81,6 +97,7 @@ function baris(g, teks, maks) {
   const nama = ['kepala_botak', 'rambut', 'rambut_belakang', 'mata_setengah', 'mata_tutup',
     ...['tertutup', 'a', 'i', 'o', 'u'].map(k => 'mulut_' + k), ...EKSPRESI.map(k => 'ekspresi_' + k)];
   for (const n of nama) img[n] = await loadImage(path.join(dir, n + '.png'));
+  for (const n of ['rambut', 'rambut_belakang']) img[n] = bersihkanHijau(img[n]);
   const bgImg = await loadImage(cfg.latar);
   const latar = createCanvas(W, H), lg = latar.getContext('2d');
   const cover = Math.max(W / bgImg.width, H / bgImg.height) * 1.04;
@@ -88,6 +105,13 @@ function baris(g, teks, maks) {
   lg.drawImage(bgImg, (W - bgImg.width * cover) / 2, (H - bgImg.height * cover) / 2, bgImg.width * cover, bgImg.height * cover);
 
   const { kepala, badan } = pisahKepala(img.kepala_botak);
+  // potong tepi rambut depan yang menindih rahang, supaya tidak muncul garis hitam ganda
+  {
+    const rg = img.rambut.getContext('2d');
+    rg.globalCompositeOperation = 'destination-out';
+    rg.drawImage(kepala, 440, 700, 375, 170, 440, 700, 375, 170);
+    rg.globalCompositeOperation = 'source-over';
+  }
   const mouthFile = cfg.audio.replace(/\.\w+$/, '.mulut.json');
   const cues = fs.existsSync(mouthFile) ? JSON.parse(fs.readFileSync(mouthFile, 'utf8')).mouthCues : null;
   if (cfg.pose) console.warn('Catatan: "pose" tangan belum ada di aset HD, jadi dilewati.');
@@ -134,12 +158,15 @@ function baris(g, teks, maks) {
     wg.clearRect(0, 0, S, S);
     wg.drawImage(kepala, 0, 0);
     if (eks) {
-      wg.drawImage(img['ekspresi_' + eks], 0, 0);
-      // kaget dan senyum tetap lip sync; ketakutan dan cemberut memakai mulut aslinya
-      if ((eks === 'kaget' || eks === 'senyum') && p > 0.5 && mulut !== 'tertutup') {
-        // sedikit diperbesar dan ditumpuk dua kali supaya mulut ekspresi tertutup penuh
-        for (let i = 0; i < 2; i++) wg.drawImage(img['mulut_' + mulut], 626 - 626 * 1.18, 755 - 755 * 1.18, S * 1.18, S * 1.18);
-      }
+      // kaget dan senyum: setelah reaksi awal dan saat bicara, ambil bagian mata saja
+      // lalu pakai mulut lip sync, supaya tidak ada dua mulut bertumpuk
+      const bicara = (eks === 'kaget' || eks === 'senyum') && p > 0.5 && mulut !== 'tertutup';
+      if (bicara) {
+        wg.save(); wg.beginPath(); wg.rect(0, 0, S, 688); wg.clip();
+        wg.drawImage(img['ekspresi_' + eks], 0, 0);
+        wg.restore();
+        wg.drawImage(img['mulut_' + mulut], 0, 0);
+      } else wg.drawImage(img['ekspresi_' + eks], 0, 0);
     } else {
       wg.drawImage(img['mulut_' + mulut], 0, 0);
       const k = f % 102; // kedip tiap 3,4 detik
@@ -148,10 +175,11 @@ function baris(g, teks, maks) {
     }
     putar(wg, img.rambut, (ayun - miring) * 0.6, 627, 250);
 
-    // zoom dari naskah; "closeup" diperlakukan sebagai zoom 1.3x ke wajah
+    // zoom dari naskah; "closeup" diperlakukan sebagai zoom 1.12x ke wajah
     let z = 1;
     for (const [a, b, s] of cfg.zoom || []) z += (s - 1) * (ease((t - a) / 0.5) - ease((t - b) / 0.6));
-    if (inside(cfg.closeup, t)) z = Math.max(z, 1.3);
+    z = Math.min(z, 1.15); // lebih dari ini rambut terpotong di pinggir layar
+    if (inside(cfg.closeup, t)) z = Math.max(z, 1.12);
 
     g.save();
     g.translate(W / 2, 1350); g.scale(z, z); g.translate(-W / 2, -1350);
@@ -177,7 +205,7 @@ function baris(g, teks, maks) {
       const teks = baris(g, sub[2], 860);
       const lebar = Math.max(...teks.map(s => g.measureText(s).width)) + 60;
       const tinggi = teks.length * 66 + 28;
-      const y = 430 - tinggi / 2; // di atas kepala, jauh dari tombol TikTok/Reels
+      const y = 620 - tinggi / 2; // di atas kepala, jauh dari tombol TikTok/Reels
       g.fillStyle = 'rgba(30,20,20,0.72)';
       g.beginPath(); g.roundRect(540 - lebar / 2, y, lebar, tinggi, 24); g.fill();
       g.fillStyle = '#fff';
@@ -185,7 +213,7 @@ function baris(g, teks, maks) {
     }
     if (t < 0.6) { g.fillStyle = `rgba(255,244,230,${1 - ease(t / 0.6)})`; g.fillRect(0, 0, W, H); }
 
-    const buf = Buffer.from(g.getImageData(0, 0, W, H).data.buffer);
+    const buf = Buffer.from(kanvas.data()); // salinan; getImageData menumpuk memori sampai proses mati
     if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r));
   }
   ff.stdin.end();
