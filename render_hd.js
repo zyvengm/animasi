@@ -1,5 +1,6 @@
 // Pakai: node render_hd.js naskah/video-01.json
-// Render setengah badan dari lapisan karakter/<nama>/hd/
+// Render dari lapisan karakter/<nama>/hd/
+// Tanpa "outfit" di naskah: setengah badan. Dengan "outfit": "kamar" atau "luar": full body.
 const { createCanvas, loadImage } = require('@napi-rs/canvas');
 const { spawn, execFileSync } = require('child_process');
 const fs = require('fs');
@@ -98,10 +99,25 @@ function baris(g, teks, maks) {
     ...['tertutup', 'a', 'i', 'o', 'u'].map(k => 'mulut_' + k), ...EKSPRESI.map(k => 'ekspresi_' + k)];
   for (const n of nama) img[n] = await loadImage(path.join(dir, n + '.png'));
   for (const n of ['rambut', 'rambut_belakang']) img[n] = bersihkanHijau(img[n]);
+  let badanFull = null, pos = null;
+  if (cfg.outfit) {
+    const asli = await loadImage(path.join(dir, 'badan_' + cfg.outfit + '.png'));
+    pos = JSON.parse(fs.readFileSync(path.join(dir, 'posisi.json'), 'utf8'))[cfg.outfit];
+    // telapak di gambar terlalu panjang sehingga terlihat jinjit: bagian bawah mata kaki dipendekkan
+    const MATA_KAKI = 1730, TELAPAK = 1878, turunkan = Math.round((TELAPAK - MATA_KAKI) * 0.32);
+    badanFull = createCanvas(W, H);
+    const bf = badanFull.getContext('2d');
+    bf.drawImage(asli, 0, 0, W, MATA_KAKI, 0, turunkan, W, MATA_KAKI);
+    bf.drawImage(asli, 0, MATA_KAKI, W, TELAPAK - MATA_KAKI, 0, MATA_KAKI + turunkan, W, TELAPAK - MATA_KAKI - turunkan);
+    pos.y += turunkan; // kepala ikut turun
+    // haluskan garis-garis di isian leher
+    bf.save(); bf.beginPath(); bf.rect(511, 318 + turunkan, 60, 34); bf.clip();
+    bf.filter = 'blur(5px)'; bf.drawImage(badanFull, 0, 0); bf.restore();
+  }
   const bgImg = await loadImage(cfg.latar);
   const latar = createCanvas(W, H), lg = latar.getContext('2d');
   const cover = Math.max(W / bgImg.width, H / bgImg.height) * 1.04;
-  lg.filter = 'blur(5px)';
+  lg.filter = cfg.outfit ? 'blur(2px)' : 'blur(5px)';
   lg.drawImage(bgImg, (W - bgImg.width * cover) / 2, (H - bgImg.height * cover) / 2, bgImg.width * cover, bgImg.height * cover);
 
   const { kepala, badan } = pisahKepala(img.kepala_botak);
@@ -131,12 +147,56 @@ function baris(g, teks, maks) {
   });
   selesai.catch(e => { console.error(e.message); process.exit(1); });
 
-  let open = false;
+  // full body: badan 1080x1920, kepala HD ditempel memakai posisi.json
+  // "ukuran" dan "lantai" bisa diatur per naskah sesuai perspektif latar
+  const F = cfg.ukuran || 0.62, KAKI = 1874, LANTAI = cfg.lantai || 1750; // skala karakter, baris telapak kaki, posisinya di video
+  function gambarPenuh(t, { miring, ayun, napas, jx, jy }) {
+    // titik wajah di video, dipakai sebagai pusat zoom dan close-up
+    const fx = W / 2 + (pos.x + 627 * pos.skala - W / 2) * F;
+    const fy = LANTAI + (pos.y + 600 * pos.skala - KAKI) * F;
+    let z = 1;
+    for (const [a, b, s] of cfg.zoom || []) z += (s - 1) * (ease((t - a) / 0.5) - ease((t - b) / 0.6));
+    z = Math.min(z, 1.3);
+
+    g.drawImage(latar, 0, 0); // dasar, supaya tidak ada sisa frame di tepi saat zoom
+    g.save();
+    if (inside(cfg.closeup, t)) { g.translate(W / 2, 1050); g.scale(2.7 / F, 2.7 / F); g.translate(-fx, -fy); }
+    else { g.translate(fx, fy); g.scale(z, z); g.translate(-fx, -fy); }
+    g.drawImage(latar, 0, 0);
+
+    g.fillStyle = 'rgba(40,25,15,0.22)'; // bayangan di lantai
+    g.beginPath(); g.ellipse(W / 2, LANTAI - 5, 230 * F, 29 * F, 0, 0, Math.PI * 2); g.fill();
+
+    g.translate(W / 2, LANTAI); g.scale(F, F); g.translate(-W / 2, -KAKI);
+    g.translate(0, jy); // loncat dan kaget menggerakkan seluruh badan
+    const turun = napas * 0.5;
+    const kepalaKe = () => { g.translate(pos.x + jx, pos.y + turun); g.scale(pos.skala, pos.skala); };
+
+    g.save(); // rambut belakang ada di belakang badan
+    kepalaKe();
+    g.translate(627, 810); g.rotate(miring * Math.PI / 180); g.translate(-627, -810);
+    putar(g, img.rambut_belakang, (ayun - miring) * 0.4, 627, 250);
+    g.restore();
+
+    g.drawImage(badanFull, 0, 0);
+
+    g.save();
+    kepalaKe();
+    putar(g, wajah, miring, 627, 810);
+    g.restore();
+    g.restore();
+  }
+
+  let open = false, tahanMulut = 'tertutup', umurMulut = 0;
   for (let f = 0; f < FPS * DUR; f++) {
     const t = f / FPS, v = rms[f] || 0;
     open = v > 0.07 ? true : v < 0.04 ? false : open;
     const cue = cues && cues.find(c => t >= c.start && t < c.end);
-    const mulut = cues ? SHAPE[cue ? cue.value : 'X'] : (open && Math.floor(f / 3) % 2 === 0 ? 'a' : 'tertutup');
+    const target = cues ? SHAPE[cue ? cue.value : 'X'] : (open && Math.floor(f / 3) % 2 === 0 ? 'a' : 'tertutup');
+    // tahan tiap bentuk minimal 4 frame supaya mulut tidak berkedut
+    umurMulut++;
+    if (target !== tahanMulut && umurMulut >= 4) { tahanMulut = target; umurMulut = 0; }
+    const mulut = tahanMulut;
 
     let eks = null, mulaiEks = 0;
     for (const k of ['ketakutan', 'kaget', 'cemberut', 'senyum']) {
@@ -158,9 +218,9 @@ function baris(g, teks, maks) {
     wg.clearRect(0, 0, S, S);
     wg.drawImage(kepala, 0, 0);
     if (eks) {
-      // kaget dan senyum: setelah reaksi awal dan saat bicara, ambil bagian mata saja
-      // lalu pakai mulut lip sync, supaya tidak ada dua mulut bertumpuk
-      const bicara = (eks === 'kaget' || eks === 'senyum') && p > 0.5 && mulut !== 'tertutup';
+      // senyum (dan kaget setelah reaksi awal) hanya memakai bagian mata, mulutnya selalu dari lip sync,
+      // supaya ukuran mulut tidak melompat antara senyum lebar dan bentuk bicara
+      const bicara = eks === 'senyum' || (eks === 'kaget' && p > 0.5);
       if (bicara) {
         wg.save(); wg.beginPath(); wg.rect(0, 0, S, 688); wg.clip();
         wg.drawImage(img['ekspresi_' + eks], 0, 0);
@@ -175,29 +235,33 @@ function baris(g, teks, maks) {
     }
     putar(wg, img.rambut, (ayun - miring) * 0.6, 627, 250);
 
-    // zoom dari naskah; "closeup" diperlakukan sebagai zoom 1.12x ke wajah
-    let z = 1;
-    for (const [a, b, s] of cfg.zoom || []) z += (s - 1) * (ease((t - a) / 0.5) - ease((t - b) / 0.6));
-    z = Math.min(z, 1.15); // lebih dari ini rambut terpotong di pinggir layar
-    if (inside(cfg.closeup, t)) z = Math.max(z, 1.12);
+    if (cfg.outfit) {
+      gambarPenuh(t, { miring, ayun, napas, jx, jy });
+    } else {
+      // zoom dari naskah; "closeup" diperlakukan sebagai zoom 1.12x ke wajah
+      let z = 1;
+      for (const [a, b, s] of cfg.zoom || []) z += (s - 1) * (ease((t - a) / 0.5) - ease((t - b) / 0.6));
+      z = Math.min(z, 1.15); // lebih dari ini rambut terpotong di pinggir layar
+      if (inside(cfg.closeup, t)) z = Math.max(z, 1.12);
 
-    g.save();
-    g.translate(W / 2, 1350); g.scale(z, z); g.translate(-W / 2, -1350);
-    g.drawImage(latar, 0, 0);
-    g.translate(W / 2 - 627 * SKALA, H - BAWAH * SKALA);
-    g.scale(SKALA, SKALA);
+      g.save();
+      g.translate(W / 2, 1350); g.scale(z, z); g.translate(-W / 2, -1350);
+      g.drawImage(latar, 0, 0);
+      g.translate(W / 2 - 627 * SKALA, H - BAWAH * SKALA);
+      g.scale(SKALA, SKALA);
 
-    g.save(); // rambut belakang ikut kepala
-    g.translate(jx, jy + napas * 0.6);
-    g.translate(627, 810); g.rotate(miring * Math.PI / 180); g.translate(-627, -810);
-    putar(g, img.rambut_belakang, (ayun - miring) * 0.4, 627, 250);
-    g.restore();
+      g.save(); // rambut belakang ikut kepala
+      g.translate(jx, jy + napas * 0.6);
+      g.translate(627, 810); g.rotate(miring * Math.PI / 180); g.translate(-627, -810);
+      putar(g, img.rambut_belakang, (ayun - miring) * 0.4, 627, 250);
+      g.restore();
 
-    g.drawImage(badan, 0, Math.max(0, napas * 0.4));
+      g.drawImage(badan, 0, Math.max(0, napas * 0.4));
 
-    g.translate(jx, jy + napas * 0.6);
-    putar(g, wajah, miring, 627, 810);
-    g.restore();
+      g.translate(jx, jy + napas * 0.6);
+      putar(g, wajah, miring, 627, 810);
+      g.restore();
+    }
 
     const sub = inside(cfg.subtitle, t);
     if (sub) {
@@ -205,7 +269,7 @@ function baris(g, teks, maks) {
       const teks = baris(g, sub[2], 860);
       const lebar = Math.max(...teks.map(s => g.measureText(s).width)) + 60;
       const tinggi = teks.length * 66 + 28;
-      const y = 620 - tinggi / 2; // di atas kepala, jauh dari tombol TikTok/Reels
+      const y = (cfg.outfit ? (inside(cfg.closeup, t) ? 430 : 1360) : 620) - tinggi / 2; // tidak menutupi wajah dan tombol TikTok/Reels
       g.fillStyle = 'rgba(30,20,20,0.72)';
       g.beginPath(); g.roundRect(540 - lebar / 2, y, lebar, tinggi, 24); g.fill();
       g.fillStyle = '#fff';
