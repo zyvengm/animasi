@@ -42,6 +42,15 @@ async function inspect(file, required, expectedSize) {
   }
   for (const file of assets.required) await inspect(file, true, [378, 672]);
   for (const file of assets.hdRequired) await inspect(file, true, [1254, 1254]);
+  for (const file of assets.fullBodyRequired.filter(file => file.endsWith('.png'))) await inspect(file, true, [1080, 1920]);
+  const positionFile = assets.fullBodyRequired.find(file => file.endsWith('posisi.json'));
+  if (positionFile && exists(positionFile)) {
+    try {
+      const positions = JSON.parse(fs.readFileSync(positionFile, 'utf8'));
+      const position = positions[config.outfit];
+      if (!position || !['x', 'y', 'skala'].every(key => Number.isFinite(position[key]))) errors.push('POSITION ' + config.outfit + ' tidak memiliki x, y, skala numerik di ' + positionFile);
+    } catch (error) { errors.push('POSITION ' + positionFile + ': ' + error.message); }
+  }
   for (const file of assets.hdPoseOptional) await inspect(file, false, config.outfit ? [1080, 1920] : [1254, 1254]);
 
   const cuePath = config.audio.slice(0, config.audio.lastIndexOf('.')) + '.mulut.json';
