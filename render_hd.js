@@ -9,10 +9,20 @@ const path = require('path');
 const file = process.argv[2];
 if (!file) { console.error('Pakai: node render_hd.js naskah/video-01.json'); process.exit(1); }
 const cfg = JSON.parse(fs.readFileSync(file, 'utf8'));
+const { validateConfig, mapRhubarbCue, selectCue } = require('./lib/animation-engine');
+const validation = validateConfig(cfg);
+if (!validation.valid) {
+  console.error('Naskah tidak valid:');
+  for (const e of validation.errors) console.error(' - ' + e.field + ': ' + e.message);
+  process.exit(1);
+}
+for (const w of validation.warnings) console.warn('Peringatan ' + w.field + ': ' + w.message);
+
 const W = 1080, H = 1920, FPS = 30, S = 1254;
 const SKALA = 1.12, BAWAH = 1045; // BAWAH = baris gambar 1254 yang jatuh di tepi bawah video (bingkai kepala-bahu)
 const EKSPRESI = ['kaget', 'ketakutan', 'senyum', 'cemberut'];
-const SHAPE = { A: 'tertutup', B: 'i', C: 'i', D: 'a', E: 'o', F: 'u', G: 'i', H: 'a', X: 'tertutup' };
+const mouthMapPath = path.join(__dirname, 'config', 'rhubarb-mouth-map.json');
+const SHAPE = fs.existsSync(mouthMapPath) ? JSON.parse(fs.readFileSync(mouthMapPath, 'utf8')) : require('./lib/animation-engine').RHUBARB_MAP;
 
 const ease = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 const inside = (list, t) => (list || []).find(([a, b]) => t >= a && t < b);
@@ -191,8 +201,8 @@ function baris(g, teks, maks) {
   for (let f = 0; f < FPS * DUR; f++) {
     const t = f / FPS, v = rms[f] || 0;
     open = v > 0.07 ? true : v < 0.04 ? false : open;
-    const cue = cues && cues.find(c => t >= c.start && t < c.end);
-    const target = cues ? SHAPE[cue ? cue.value : 'X'] : (open && Math.floor(f / 3) % 2 === 0 ? 'a' : 'tertutup');
+    const cue = selectCue(cues, t);
+    const target = cues ? mapRhubarbCue(cue ? cue.value : 'X', SHAPE) : (open && Math.floor(f / 3) % 2 === 0 ? 'a' : 'tertutup');
     // tahan tiap bentuk minimal 4 frame supaya mulut tidak berkedut
     umurMulut++;
     if (target !== tahanMulut && umurMulut >= 4) { tahanMulut = target; umurMulut = 0; }
