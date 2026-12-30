@@ -3,8 +3,9 @@
   "private": true,
   "scripts": {
     "render": "node render.js",
-    "test": "node --test",
-    "validate": "node tools/validate-script.js"
+    "test": "node --test test/animation-engine.test.js",
+    "validate": "node tools/validate-script.js",
+    "smoke": "node tools/render-smoke-test.js"
   },
   "dependencies": {
     "@napi-rs/canvas": "^0.1"

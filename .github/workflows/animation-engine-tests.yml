@@ -1,15 +1,35 @@
-name: Animation engine tests
+name: Animation engine tests and render verification
 on:
   push:
     branches: [main, "feat/**"]
   pull_request:
     branches: [main]
 jobs:
-  test:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm test
+          cache: npm
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - name: Install dependencies
+        run: npm ci
+      - name: Unit tests
+        run: npm test
+      - name: Validate sample script
+        run: npm run validate -- naskah/video-01.json
+      - name: Render SD and HD smoke tests
+        run: npm run smoke -- naskah/video-01.json
+      - name: Upload rendered videos
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase-2-render-smoke-output
+          path: hasil/*.mp4
+          if-no-files-found: ignore
+          retention-days: 7

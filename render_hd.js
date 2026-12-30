@@ -200,7 +200,9 @@ function baris(g, teks, maks) {
     putar(g, img.rambut_belakang, (ayun - miring) * 0.4, 627, 250);
     g.restore();
 
-    g.drawImage(badanFull, 0, 0);\n    const poseNow = inside(cfg.pose, t);\n    if (poseNow && hdPose[poseNow[2] + '-full']) g.drawImage(hdPose[poseNow[2] + '-full'], 0, 0);
+    g.drawImage(badanFull, 0, 0);
+    const poseNow = inside(cfg.pose, t);
+    if (poseNow && hdPose[poseNow[2] + '-full']) g.drawImage(hdPose[poseNow[2] + '-full'], 0, 0);
 
     g.save();
     kepalaKe();
@@ -278,7 +280,9 @@ function baris(g, teks, maks) {
       putar(g, img.rambut_belakang, (ayun - miring) * 0.4, 627, 250);
       g.restore();
 
-      g.drawImage(badan, 0, Math.max(0, napas * 0.4));\n      const poseNow = inside(cfg.pose, t);\n      if (poseNow && hdPose[poseNow[2]]) g.drawImage(hdPose[poseNow[2]], 0, 0);
+      g.drawImage(badan, 0, Math.max(0, napas * 0.4));
+      const poseNow = inside(cfg.pose, t);
+      if (poseNow && hdPose[poseNow[2]]) g.drawImage(hdPose[poseNow[2]], 0, 0);
 
       g.translate(jx, jy + napas * 0.6);
       putar(g, wajah, miring, 627, 810);
