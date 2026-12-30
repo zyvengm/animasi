@@ -33,4 +33,6 @@ test('derives expected asset paths from character and script poses', () => {
   assert.ok(assets.required.includes('karakter/vanessa/pose/dadah.png'));
   assert.ok(assets.hdRequired.includes('karakter/vanessa/hd/kepala_botak.png'));
   assert.ok(assets.hdPoseOptional.includes('karakter/vanessa/hd/pose/dadah-full.png'));
+  assert.ok(assets.fullBodyRequired.includes('karakter/vanessa/hd/badan_kamar.png'));
+  assert.ok(assets.fullBodyRequired.includes('karakter/vanessa/hd/posisi.json'));
 });
