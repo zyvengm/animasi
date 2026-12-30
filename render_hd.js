@@ -108,6 +108,18 @@ function baris(g, teks, maks) {
   const nama = ['kepala_botak', 'rambut', 'rambut_belakang', 'mata_setengah', 'mata_tutup',
     ...['tertutup', 'a', 'i', 'o', 'u'].map(k => 'mulut_' + k), ...EKSPRESI.map(k => 'ekspresi_' + k)];
   for (const n of nama) img[n] = await loadImage(path.join(dir, n + '.png'));
+  // Overlay pose HD opsional. File harus transparan dan memakai kanvas registrasi yang didokumentasikan.
+  const hdPose = {};
+  for (const [, , poseName] of cfg.pose || []) {
+    const halfPath = path.join(dir, 'pose', poseName + '.png');
+    const fullPath = path.join(dir, 'pose', poseName + '-full.png');
+    if (fs.existsSync(halfPath)) hdPose[poseName] = await loadImage(halfPath);
+    if (fs.existsSync(fullPath)) hdPose[poseName + '-full'] = await loadImage(fullPath);
+  }
+  for (const [, , poseName] of cfg.pose || []) {
+    if (cfg.outfit ? !hdPose[poseName + '-full'] : !hdPose[poseName])
+      console.warn('Pose HD "' + poseName + '" dilewati: overlay ' + (cfg.outfit ? poseName + '-full.png' : poseName + '.png') + ' belum tersedia di ' + path.join(dir, 'pose'));
+  }
   for (const n of ['rambut', 'rambut_belakang']) img[n] = bersihkanHijau(img[n]);
   let badanFull = null, pos = null;
   if (cfg.outfit) {
@@ -140,7 +152,7 @@ function baris(g, teks, maks) {
   }
   const mouthFile = cfg.audio.replace(/\.\w+$/, '.mulut.json');
   const cues = fs.existsSync(mouthFile) ? JSON.parse(fs.readFileSync(mouthFile, 'utf8')).mouthCues : null;
-  if (cfg.pose) console.warn('Catatan: "pose" tangan belum ada di aset HD, jadi dilewati.');
+
 
   const kanvas = createCanvas(W, H), g = kanvas.getContext('2d');
   const wajah = createCanvas(S, S), wg = wajah.getContext('2d');
@@ -188,7 +200,7 @@ function baris(g, teks, maks) {
     putar(g, img.rambut_belakang, (ayun - miring) * 0.4, 627, 250);
     g.restore();
 
-    g.drawImage(badanFull, 0, 0);
+    g.drawImage(badanFull, 0, 0);\n    const poseNow = inside(cfg.pose, t);\n    if (poseNow && hdPose[poseNow[2] + '-full']) g.drawImage(hdPose[poseNow[2] + '-full'], 0, 0);
 
     g.save();
     kepalaKe();
@@ -266,7 +278,7 @@ function baris(g, teks, maks) {
       putar(g, img.rambut_belakang, (ayun - miring) * 0.4, 627, 250);
       g.restore();
 
-      g.drawImage(badan, 0, Math.max(0, napas * 0.4));
+      g.drawImage(badan, 0, Math.max(0, napas * 0.4));\n      const poseNow = inside(cfg.pose, t);\n      if (poseNow && hdPose[poseNow[2]]) g.drawImage(hdPose[poseNow[2]], 0, 0);
 
       g.translate(jx, jy + napas * 0.6);
       putar(g, wajah, miring, 627, 810);
