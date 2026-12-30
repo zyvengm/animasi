@@ -23,13 +23,17 @@ jobs:
         run: npm test
       - name: Validate sample script
         run: npm run validate -- naskah/video-01.json
+      - name: Audit character assets and mouth cues
+        run: npm run audit:assets -- naskah/video-01.json
       - name: Render SD and HD smoke tests
         run: npm run smoke -- naskah/video-01.json
-      - name: Upload rendered videos
+      - name: Upload render and visual audit artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: phase-2-render-smoke-output
-          path: hasil/*.mp4
+          name: phase-3-visual-quality-review
+          path: |
+            hasil/*.mp4
+            hasil/visual-audit/*.png
           if-no-files-found: ignore
           retention-days: 7
