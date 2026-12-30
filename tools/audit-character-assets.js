@@ -44,7 +44,7 @@ async function inspect(file, required, expectedSize) {
   for (const file of assets.hdRequired) await inspect(file, true, [1254, 1254]);
   for (const file of assets.hdPoseOptional) await inspect(file, false, config.outfit ? [1080, 1920] : [1254, 1254]);
 
-  const cuePath = config.audio.replace(/\\.\\w+$/, '.mulut.json');
+  const cuePath = config.audio.slice(0, config.audio.lastIndexOf('.')) + '.mulut.json';
   if (exists(cuePath)) {
     try {
       const cues = JSON.parse(fs.readFileSync(cuePath, 'utf8')).mouthCues;
