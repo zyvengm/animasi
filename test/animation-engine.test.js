@@ -40,3 +40,22 @@ test('selects cue with inclusive start and exclusive end', () => {
   assert.equal(selectCue(cues, 1), cues[0]);
   assert.equal(selectCue(cues, 2), null);
 });
+
+const sample = { karakter: 'vanessa', latar: 'latar/kamar.jpg', audio: 'audio/video-01.mp3', durasi: 10 };
+const root = require('node:path').join(__dirname, '..');
+const fields = cfg => validateConfig(cfg, { root }).errors.map(e => e.field);
+
+test('accepts existing assets including outfit and pose', () => {
+  assert.deepEqual(fields({ ...sample, outfit: 'kamar', pose: [[0, 1, 'dadah']] }), []);
+});
+
+test('rejects missing character, outfit and pose assets', () => {
+  assert.ok(fields({ ...sample, karakter: 'budi' }).includes('karakter'));
+  assert.ok(fields({ ...sample, outfit: 'pesta' }).includes('outfit'));
+  assert.ok(fields({ ...sample, pose: [[0, 1, 'lompat']] }).includes('pose[0][2]'));
+});
+
+test('rejects unknown fields and non-string character without crashing', () => {
+  assert.ok(fields({ ...sample, subtitel: [] }).includes('subtitel'));
+  assert.ok(fields({ ...sample, karakter: 5 }).includes('karakter'));
+});

@@ -42,6 +42,25 @@ Repositori untuk membuat video animasi vertikal menggunakan aset karakter 2D, la
 - Membuat contact sheet layer HD di `hasil/visual-audit/<karakter>-hd-contact-sheet.png`.
 - Menambahkan unit test audit dan integrasi audit ke workflow CI.
 
+## Perbaikan dari audit (31 Desember 2026)
+
+- **Validator lebih ketat.** Sekarang menjadi error: karakter, outfit, atau pose SD yang tidak ada; outfit tanpa entri `x`, `y`, `skala` di `posisi.json`; nama field yang tidak dikenal (misalnya `subtitel`); serta `ukuran` atau `lantai` yang bukan angka positif. `"karakter": 5` tidak lagi membuat validator crash.
+- **Smoke test tanpa `durasi`.** Durasi hasil render dibandingkan dengan panjang audio + 0,7 detik, sehingga pengecekan tidak lagi terlewati.
+- **Memori `render.js`.** Puncak pemakaian turun dari sekitar 2,4 GB menjadi sekitar 350 MB pada naskah contoh.
+- **Kegagalan FFmpeg di `render.js`.** Render berhenti dengan pesan error dan exit code 1, tanpa crash `write EPIPE`.
+
+Field naskah yang diterima: `karakter`, `latar`, `audio`, `durasi`, `outfit`, `ukuran`, `lantai`, `kaget`, `ketakutan`, `senyum`, `cemberut`, `loncat`, `zoom`, `closeup`, `subtitle`, `pose`. `ukuran` (skala karakter, default 0.62) dan `lantai` (posisi telapak kaki, default 1750) hanya dipakai `render_hd.js` saat `outfit` aktif.
+
+### Temuan audit yang belum diperbaiki
+
+- Pose tangan belum tampil di render HD karena aset `hd/pose/` belum ada.
+- Pakaian karakter berbeda antara render SD dan HD.
+- Smoke test belum memeriksa isi gambar dan belum menguji mode `outfit`.
+- Close-up SD menampilkan garis horizontal tipis di bagian atas.
+- Bentuk Rhubarb `C` dipetakan ke `i`, sehingga mulut `a` jarang muncul; aturan tahan 4 frame di HD juga melewati sebagian cue pendek.
+- CI masih memakai Node 20 yang sudah habis masa dukungannya.
+- Repo belum memiliki file `LICENSE`.
+
 ## Batasan yang diketahui
 
 Automasi saat ini **belum membuktikan kualitas visual akhir**. Hasil test teknis tidak otomatis menjamin wajah konsisten, layer tepat sejajar, transisi ekspresi natural, gerakan halus, atau lip-sync terlihat akurat.
