@@ -66,6 +66,13 @@ const SHAPE = fs.existsSync(mouthMapPath) ? JSON.parse(fs.readFileSync(mouthMapP
   const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', FPS, '-i', '-',
     '-i', cfg.audio, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '21', '-c:a', 'aac', '-af', 'apad', '-t', DUR, out],
     { stdio: ['pipe', 'inherit', 'inherit'] });
+  // dipasang sebelum loop supaya kegagalan FFmpeg selalu ketahuan
+  const selesai = new Promise((ok, gagal) => {
+    ff.on('error', gagal);
+    ff.on('close', code => code === 0 ? ok() : gagal(new Error('FFmpeg gagal, kode ' + code)));
+    ff.stdin.on('error', () => {});
+  });
+  selesai.catch(e => { console.error(e.message); process.exit(1); });
 
   let open = false;
   for (let f = 0; f < FPS * DUR; f++) {
@@ -122,9 +129,10 @@ const SHAPE = fs.existsSync(mouthMapPath) ? JSON.parse(fs.readFileSync(mouthMapP
     }
     if (t < 0.6) { g.fillStyle = `rgba(255,244,230,${1 - ease(t / 0.6)})`; g.fillRect(0, 0, W, H); }
 
-    const buf = Buffer.from(g.getImageData(0, 0, W, H).data.buffer);
+    const buf = Buffer.from(canvas.data()); // salinan; getImageData menumpuk memori sampai proses mati
     if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r));
   }
   ff.stdin.end();
-  ff.on('close', code => { console.log(code ? 'Gagal' : 'Selesai: ' + out); process.exit(code); });
-})();
+  await selesai;
+  console.log('Selesai: ' + out);
+})().catch(e => { console.error(e.message); process.exit(1); });

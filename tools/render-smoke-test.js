@@ -2,12 +2,15 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { spawnSync, execFileSync } = require('node:child_process');
 
 const script = process.argv[2] || 'naskah/video-01.json';
 const config = JSON.parse(fs.readFileSync(script, 'utf8'));
 const stem = path.basename(script, path.extname(script));
-const expectedDuration = Number(config.durasi);
+// sama dengan renderer: tanpa "durasi", panjang video = panjang audio + 0,7 detik
+const audioDuration = () => Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', config.audio], { encoding: 'utf8' }));
+const expectedDuration = config.durasi ? Number(config.durasi) : audioDuration() + 0.7;
+if (!Number.isFinite(expectedDuration)) throw new Error('Durasi yang diharapkan tidak dapat ditentukan.');
 
 function run(command, args, label) {
   const result = spawnSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 10 * 60 * 1000 });
